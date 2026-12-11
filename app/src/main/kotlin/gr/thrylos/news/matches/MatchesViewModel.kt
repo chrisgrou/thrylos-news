@@ -38,6 +38,9 @@ sealed class MatchesUiState {
         val teamIds: List<String>,
         val selectedTeamId: String?,
         val homeAwayFilter: HomeAwayFilter,
+        /** Why the last refresh failed — fully or for some teams — when what's on screen
+         *  is therefore stale or incomplete. null after a refresh that fully succeeded. */
+        val refreshError: String? = null,
     ) : MatchesUiState()
     data class Error(val message: String) : MatchesUiState()
     data object SportsDisabled : MatchesUiState()
@@ -59,6 +62,7 @@ class MatchesViewModel @Inject constructor(
     private var selectedTeamId: String? = null
     private var homeAwayFilter = HomeAwayFilter.ALL
     private var pageSize = MatchesPrefs().pageSize
+    private var refreshError: String? = null
 
     /** Called once when the screen first opens. Fixtures barely change within a day,
      *  so this reuses whatever's cached until [gr.thrylos.news.model.MatchesPrefs.refreshIntervalHours]
@@ -110,35 +114,58 @@ class MatchesViewModel @Inject constructor(
             }
 
             if (_state.value !is MatchesUiState.Success) _state.value = MatchesUiState.Loading
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    coroutineScope {
-                        // One team's request failing (e.g. a youth/reserve squad
-                        // with no fixtures yet, or a transient error) must not lose
-                        // every other team's matches — awaitAll() alone propagates
-                        // the first failure and cancels the rest, which combined
-                        // with the "keep the stale list on failure" handling below
-                        // meant a single bad team silently blocked every team's
-                        // matches from ever updating again.
-                        enabledTeamIds.map { teamId ->
-                            async { runCatching { fetcher.fetchUpcoming(teamId) }.getOrElse { emptyList() } }
-                        }.awaitAll()
-                    }.flatten().sortedBy { it.kickoffAt }
-                }
-            }.onSuccess { matches ->
-                appPreferences.cacheMatches(matches)
-                allMatches = matches
-                fetchedAt = System.currentTimeMillis()
-                page = 0
-                publishSuccess()
-            }.onFailure { e ->
-                // Keep showing a stale cached list rather than replacing it with an
-                // error if we already had one on screen — only surface the error when
-                // there was nothing to show in the first place.
-                if (_state.value !is MatchesUiState.Success) {
-                    _state.value = MatchesUiState.Error(e.message ?: "Άγνωστο σφάλμα δικτύου")
+            val outcomes = withContext(Dispatchers.IO) {
+                coroutineScope {
+                    // One team's request failing (e.g. a youth/reserve squad with no
+                    // fixtures yet, or a transient error) must not lose every other
+                    // team's matches — awaitAll() alone would propagate the first
+                    // failure and cancel the rest.
+                    enabledTeamIds.map { teamId ->
+                        async { teamId to runCatching { fetcher.fetchUpcoming(teamId) } }
+                    }.awaitAll()
                 }
             }
+            val failures = outcomes.filter { (_, result) -> result.isFailure }
+
+            // Every team failed — typically the source refusing us outright (HTTP 403),
+            // not "no fixtures". That used to be flattened into an empty list and cached
+            // over the good one, so the schedule silently showed nothing for good; keep
+            // whatever was there and say why it couldn't be refreshed instead.
+            if (failures.size == outcomes.size) {
+                val message = friendlyError(failures.first().second.exceptionOrNull())
+                if (allMatches.isNotEmpty() || _state.value is MatchesUiState.Success) {
+                    refreshError = message
+                    publishSuccess()
+                } else {
+                    _state.value = MatchesUiState.Error(message)
+                }
+                return@launch
+            }
+
+            // Teams that failed this time keep whatever they had last time, rather than
+            // vanishing from the schedule because of one bad request.
+            val failedTeamIds = failures.map { it.first }.toSet()
+            val previous = allMatches.ifEmpty { appPreferences.cachedMatches()?.second.orEmpty() }
+            val matches = (outcomes.flatMap { (_, result) -> result.getOrNull().orEmpty() } +
+                previous.filter { it.teamId in failedTeamIds }).sortedBy { it.kickoffAt }
+
+            appPreferences.cacheMatches(matches)
+            allMatches = matches
+            fetchedAt = System.currentTimeMillis()
+            page = 0
+            refreshError = failures.firstOrNull()?.second?.exceptionOrNull()?.let {
+                "Δεν ανανεώθηκαν ${failures.size} από ${outcomes.size} ομάδες: ${friendlyError(it)}"
+            }
+            publishSuccess()
+        }
+    }
+
+    private fun friendlyError(e: Throwable?): String {
+        val raw = e?.message ?: "Άγνωστο σφάλμα δικτύου"
+        return if ("HTTP 403" in raw) {
+            "Το Sofascore αρνείται την πρόσβαση (HTTP 403) — το πρόγραμμα δεν μπορεί να ανανεωθεί αυτή τη στιγμή."
+        } else {
+            raw
         }
     }
 
@@ -166,6 +193,7 @@ class MatchesViewModel @Inject constructor(
             teamIds = teamIds,
             selectedTeamId = selectedTeamId,
             homeAwayFilter = homeAwayFilter,
+            refreshError = refreshError,
         )
     }
 }

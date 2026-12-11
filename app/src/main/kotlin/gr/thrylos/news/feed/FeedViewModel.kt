@@ -266,10 +266,12 @@ class FeedViewModel @Inject constructor(
     val isSyncing: StateFlow<Boolean> = syncScheduler.observeSyncing()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    /** Whether the currently visible (filtered, current tab, current page) articles
-     *  include anything unread — markAllRead() only acts on those, not the whole DB. */
-    val hasUnread: StateFlow<Boolean> = uiState
-        .map { state -> state.items.any { !it.article.isRead } }
+    /** Whether anything unread is in the current selection (filtered, current tab and
+     *  source) on *any* page — not just the one on screen, since the long-press action
+     *  ([markAllPagesRead]) covers every page and should stay available when the
+     *  current page happens to be fully read already. */
+    val hasUnread: StateFlow<Boolean> = computedFeed
+        .map { feed -> feed.items.any { !it.article.isRead } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val lastSyncAt: StateFlow<Long?> = appPreferences.lastSyncCompletedAt
@@ -294,6 +296,15 @@ class FeedViewModel @Inject constructor(
      *  including ones on other pages or hidden by the current filters. */
     fun markAllRead() {
         val ids = uiState.value.items.map { it.article.id }
+        optimisticReadIds.value = optimisticReadIds.value + ids
+        viewModelScope.launch { articleRepository.setReadBatch(ids) }
+    }
+
+    /** Same selection as [markAllRead] (current tab, filters and source) but across
+     *  every page of it instead of only the one on screen — the long-press action. */
+    fun markAllPagesRead() {
+        val ids = computedFeed.value.items.filter { !it.article.isRead }.map { it.article.id }
+        if (ids.isEmpty()) return
         optimisticReadIds.value = optimisticReadIds.value + ids
         viewModelScope.launch { articleRepository.setReadBatch(ids) }
     }

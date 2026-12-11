@@ -5,7 +5,9 @@ import gr.thrylos.news.settings.sources.SourceKindIcon
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +47,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -61,6 +64,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -68,7 +74,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun FeedScreen(
     onOpenArticle: (String) -> Unit,
@@ -106,8 +112,32 @@ fun FeedScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.markAllRead() }, enabled = hasUnread) {
-                        Icon(Icons.Filled.DoneAll, contentDescription = "Μαρκάρισμα όλων ως διαβασμένα")
+                    // Tap: this page only. Long press: every page of the current tab/source.
+                    // IconButton has no long-click, hence a hand-rolled equivalent with the
+                    // same 48dp circular touch target and ripple.
+                    val haptics = LocalHapticFeedback.current
+                    Box(
+                        Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .combinedClickable(
+                                enabled = hasUnread,
+                                role = Role.Button,
+                                onClickLabel = "Μαρκάρισμα της σελίδας ως διαβασμένης",
+                                onClick = { viewModel.markAllRead() },
+                                onLongClickLabel = "Μαρκάρισμα όλων των σελίδων ως διαβασμένων",
+                                onLongClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.markAllPagesRead()
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Filled.DoneAll,
+                            contentDescription = "Μαρκάρισμα ως διαβασμένα (παρατεταμένο πάτημα: όλες οι σελίδες)",
+                            tint = LocalContentColor.current.copy(alpha = if (hasUnread) 1f else 0.38f),
+                        )
                     }
                     Box {
                         IconButton(onClick = onOpenMatches) {

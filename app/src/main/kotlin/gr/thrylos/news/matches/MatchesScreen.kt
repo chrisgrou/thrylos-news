@@ -152,6 +152,19 @@ fun MatchesScreen(
                     )
                     HomeAwayToggle(selected = s.homeAwayFilter, onSelect = viewModel::selectHomeAway)
                 }
+                if (s.refreshError != null) {
+                    Text(
+                        s.refreshError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .background(MaterialTheme.colorScheme.errorContainer)
+                            .padding(10.dp),
+                    )
+                }
                 if (viewMode == MatchesViewMode.CALENDAR) {
                     CalendarView(
                         matches = s.filteredMatches,
