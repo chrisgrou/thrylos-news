@@ -15,7 +15,7 @@
     "date": "meta[property=article:published_time]@content",
     "leadImage": "img.entry-thumb@src",
     "content": "div.td-post-content",
-    "remove": [".td-a-ad", ".adsbygoogle"]
+    "remove": [".td-a-ad", ".adsbygoogle", ".athlos-ps"]
   },
   "urlRules": {
     "stripQueryParams": ["utm_source", "utm_medium", "utm_campaign", "fbclid"]

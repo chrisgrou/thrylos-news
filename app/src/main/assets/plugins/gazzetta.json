@@ -23,10 +23,11 @@
     "content": "div.content.is-relative, div.node--type-special-article",
     "remove": [
       ".summary-list", ".content__lead", ".in_read_dfp", ".sharing",
-      ".breadcrumbs", ".headline", ".author-with-sponsor", ".fade-to-white", "#dynamicBolmDiv"
+      ".breadcrumbs", ".headline", ".author-with-sponsor", ".fade-to-white", "#dynamicBolmDiv", ".promo-article"
     ]
   },
   "urlRules": {
+    "deny": ["youtube\\.com/", "youtu\\.be/"],
     "stripQueryParams": ["utm_source", "utm_medium", "utm_campaign", "fbclid"]
   },
   "http": { "userAgent": "default", "delayMs": 400 },

@@ -36,8 +36,11 @@ class ReaderViewModel @Inject constructor(
 
     private val articleId: String = checkNotNull(savedStateHandle["articleId"])
 
-    val idList: List<String> = cursor.currentIds.ifEmpty { listOf(articleId) }
-    val startIndex: Int = idList.indexOf(articleId).coerceAtLeast(0)
+    // The cursor still holds the list the *previous* article was opened from when this
+    // one was reached some other way (notification, widget). Paging that list would
+    // start on its first article instead of the requested one.
+    val idList: List<String> = cursor.currentIds.takeIf { articleId in it } ?: listOf(articleId)
+    val startIndex: Int = idList.indexOf(articleId)
 
     val readerPrefs: StateFlow<ReaderPrefs> = preferences.readerPrefs
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ReaderPrefs())

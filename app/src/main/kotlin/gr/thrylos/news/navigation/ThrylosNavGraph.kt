@@ -37,6 +37,12 @@ fun ThrylosNavGraph(
 
     LaunchedEffect(pendingArticleId) {
         if (pendingArticleId != null) {
+            // Empty: the group-summary notification, which stands for several articles.
+            if (pendingArticleId.isEmpty()) {
+                navController.popBackStack(Routes.FEED, inclusive = false)
+                onPendingArticleConsumed()
+                return@LaunchedEffect
+            }
             // Explicitly clears back to Feed first: after the process was killed in the
             // background and gets recreated by the notification tap, NavHost's saved-state
             // restoration can put back whatever reader screen was open before it died —

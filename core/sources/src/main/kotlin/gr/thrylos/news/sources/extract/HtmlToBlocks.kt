@@ -19,6 +19,14 @@ private val CONTAINER_TAGS = setOf(
  *  wrap any *element* children, previously meant their text was silently dropped —
  *  walk() only ever looked at child Elements, never bare text nodes). */
 private val INLINE_TAGS = setOf("a", "b", "strong", "i", "em", "u", "mark", "small", "sub", "sup", "abbr", "cite", "q")
+/** Anything that makes a `<span>` more than a run of text. */
+private const val NOT_PLAIN_TEXT = "p, div, br, img, iframe, video, figure, ul, ol, blockquote, table, section, article, " +
+    "h1, h2, h3, h4, h5, h6, script, style, noscript, form, button, aside, nav, ins, svg, template"
+/** A cross-link to another story ("Διαβάστε επίσης: …"), which sites drop into the
+ *  body as ordinary text. The punctuation (or nothing) after the phrase is required,
+ *  so a real sentence that merely opens with those words survives. */
+private val CROSS_LINK = Regex("""^(διαβάστε|δείτε)\s+(επίσης|ακόμη|ακόμα)\s*(:|…|\.\.\.|$)""", RegexOption.IGNORE_CASE)
+
 private val VIDEO_EMBED_DOMAINS = listOf(
     "youtube.com", "youtu.be", "youtube-nocookie.com", "vimeo.com", "facebook.com", "fb.watch", "dailymotion.com",
 )
@@ -36,7 +44,15 @@ object HtmlToBlocks {
 
         val blocks = mutableListOf<ContentBlock>()
         walk(content, baseUrl, blocks)
-        return blocks
+        return blocks.mapNotNull(::withoutCrossLinks)
+    }
+
+    private fun withoutCrossLinks(block: ContentBlock): ContentBlock? = when (block) {
+        is ContentBlock.Paragraph -> block.takeUnless { CROSS_LINK.containsMatchIn(it.text) }
+        is ContentBlock.Heading -> block.takeUnless { CROSS_LINK.containsMatchIn(it.text) }
+        is ContentBlock.ListBlock -> block.items.filterNot { CROSS_LINK.containsMatchIn(it) }
+            .takeIf { it.isNotEmpty() }?.let { block.copy(items = it) }
+        else -> block
     }
 
     /** Many sites (especially WordPress-style bodies) separate paragraphs with bare
@@ -120,6 +136,10 @@ object HtmlToBlocks {
                         // avoid gluing onto the following word. wholeText() preserves
                         // it; only internal whitespace runs get collapsed (in flush()).
                         tag in INLINE_TAGS -> appendText(node.wholeText().replace(Regex("\\s+"), " "))
+                        // CMS editors wrap stretches of one sentence in <span>s; treating
+                        // those as containers split it into a paragraph per fragment.
+                        tag == "span" && node.selectFirst(NOT_PLAIN_TEXT) == null ->
+                            appendText(node.wholeText().replace(Regex("\\s+"), " "))
                         tag in CONTAINER_TAGS || node.children().isNotEmpty() -> {
                             flush()
                             walk(node, baseUrl, out)

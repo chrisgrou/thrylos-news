@@ -21,7 +21,7 @@
     "date": "meta[property=article:published_time]@content",
     "leadImage": "img#article-main-image@src",
     "content": "div.article-body",
-    "remove": ["#outstream", "div.border-top.border-bottom.py-2", "div.col-xl-3.col-xxl-3"]
+    "remove": ["#outstream", "div.border-top.border-bottom.py-2", "div.col-xl-3.col-xxl-3", "div.bg-light.rounded"]
   },
   "urlRules": {
     "stripQueryParams": ["utm_source", "utm_medium", "utm_campaign", "fbclid"]

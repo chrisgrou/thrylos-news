@@ -98,7 +98,13 @@ class NotificationHelper @Inject constructor(
 
     private fun feedPendingIntent(): PendingIntent? {
         val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
-        launchIntent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        launchIntent.apply {
+            action = Intent.ACTION_VIEW
+            // Empty id = "show the feed"; without any extra the app only came forward
+            // on whatever screen was already open.
+            putExtra(EXTRA_ARTICLE_ID, "")
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
         return PendingIntent.getActivity(
             context,
             SUMMARY_NOTIFICATION_ID,

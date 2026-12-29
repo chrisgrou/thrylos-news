@@ -21,7 +21,7 @@
     "dateFormat": "EEEE, d MMMM yyyy - HH:mm",
     "leadImage": "meta[property=og:image]@content",
     "content": "article.text",
-    "remove": ["h1", "figure", ".meta", ".google_news", ".tags", ".main_banner", ".extra_articles", ".parsed", "script", "style"]
+    "remove": ["h1", "figure", ".meta", ".google_news", ".tags", ".main_banner", ".extra_articles", ".parsed", ".injected_bannner_base64", "script", "style"]
   },
   "urlRules": {
     "stripQueryParams": ["utm_source", "utm_medium", "utm_campaign", "fbclid"]
