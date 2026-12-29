@@ -64,6 +64,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlin.math.abs
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -235,9 +239,27 @@ fun FeedScreen(
                     val newCount = state.items.takeWhile { it.isNew }.size
                     val showNewSection = newCount in 1 until state.items.size
 
+                    val swipeThreshold = with(LocalDensity.current) { 56.dp.toPx() }
+                    var dragTotal by remember { mutableStateOf(0f) }
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.weight(1f),
+                        // Swipe left = next page, right = previous. Horizontal-only
+                        // detection, so vertical scrolling and pull-to-refresh are unaffected.
+                        modifier = Modifier.weight(1f).pointerInput(state.page, state.pageCount) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { dragTotal = 0f },
+                                onHorizontalDrag = { change, dragAmount ->
+                                    dragTotal += dragAmount
+                                    change.consume()
+                                },
+                                onDragEnd = {
+                                    val target = state.page + if (dragTotal < 0) 1 else -1
+                                    if (abs(dragTotal) >= swipeThreshold && target in 0 until state.pageCount) {
+                                        viewModel.setPage(target)
+                                    }
+                                },
+                            )
+                        },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
