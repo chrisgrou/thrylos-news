@@ -53,23 +53,23 @@ fun ArticleCard(item: FeedItem, onClick: () -> Unit) {
             colors = CardDefaults.cardColors(containerColor = containerColor),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
-            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (article.leadImageUrl != null) {
                     AsyncImage(
                         model = article.leadImageUrl,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)),
+                        modifier = Modifier.size(88.dp).clip(RoundedCornerShape(14.dp)),
                     )
                 } else {
-                    Box(Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primaryContainer))
+                    Box(Modifier.size(88.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer))
                 }
 
-                Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                Column(Modifier.padding(start = 14.dp).weight(1f)) {
                     Text(
                         text = article.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 2,
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, lineHeight = 23.sp),
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -84,7 +84,7 @@ fun ArticleCard(item: FeedItem, onClick: () -> Unit) {
                                 "+${item.extraSourceCount} πηγές".takeIf { item.extraSourceCount > 0 },
                                 article.author?.takeIf { it.isNotBlank() },
                             ).joinToString(" · "),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

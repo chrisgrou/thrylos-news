@@ -202,8 +202,16 @@ fun FeedScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { viewModel.refresh() }) {
-                Icon(Icons.Filled.Refresh, contentDescription = "Ανανέωση")
+            // Both controls sit together on the right, within reach of the thumb.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                UnreadOnlyToggle(
+                    unreadOnly = state.unreadOnly,
+                    onSetUnreadOnly = viewModel::setUnreadOnly,
+                    modifier = Modifier.padding(end = 12.dp),
+                )
+                FloatingActionButton(onClick = { viewModel.refresh() }) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "Ανανέωση")
+                }
             }
         },
     ) { padding ->
@@ -294,12 +302,6 @@ fun FeedScreen(
                     }
                 }
             }
-            UnreadOnlyToggle(
-                unreadOnly = state.unreadOnly,
-                onSetUnreadOnly = viewModel::setUnreadOnly,
-                // Mirrors the refresh FAB on the opposite side.
-                modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
-            )
         }
     }
 
@@ -394,16 +396,16 @@ private fun UnreadOnlyToggle(unreadOnly: Boolean, onSetUnreadOnly: (Boolean) -> 
 private fun UnreadOnlySegment(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .size(width = 52.dp, height = 44.dp)
+            .size(width = 60.dp, height = 48.dp)
             .clip(CircleShape)
-            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             icon,
             contentDescription = label,
-            tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
