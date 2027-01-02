@@ -53,58 +53,41 @@ fun ArticleCard(item: FeedItem, onClick: () -> Unit) {
             colors = CardDefaults.cardColors(containerColor = containerColor),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
+            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (article.leadImageUrl != null) {
                     AsyncImage(
                         model = article.leadImageUrl,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(80.dp).clip(RoundedCornerShape(14.dp)),
+                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)),
                     )
                 } else {
-                    Box(Modifier.size(80.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer))
+                    Box(Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primaryContainer))
                 }
 
-                Column(Modifier.padding(start = 14.dp).weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                    Text(
+                        text = article.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (!article.isRead) {
-                            Box(
-                                Modifier.size(7.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
-                            )
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
                             Spacer(Modifier.width(6.dp))
                         }
                         Text(
-                            text = stripSourceSuffix(article.sourceName).uppercase() + " · " + formatRelativeTime(article.publishedAt ?: article.fetchedAt),
-                            style = MaterialTheme.typography.labelMedium,
+                            text = listOfNotNull(
+                                stripSourceSuffix(article.sourceName),
+                                formatRelativeTime(article.publishedAt ?: article.fetchedAt),
+                                "+${item.extraSourceCount} πηγές".takeIf { item.extraSourceCount > 0 },
+                                article.author?.takeIf { it.isNotBlank() },
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Text(
-                        text = article.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 5.dp),
-                    )
-                    val author = article.author
-                    if (!author.isNullOrBlank()) {
-                        Text(
-                            text = author,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 3.dp),
-                        )
-                    }
-                    if (item.extraSourceCount > 0) {
-                        Text(
-                            text = "+${item.extraSourceCount} πηγές",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 5.dp),
                         )
                     }
                 }

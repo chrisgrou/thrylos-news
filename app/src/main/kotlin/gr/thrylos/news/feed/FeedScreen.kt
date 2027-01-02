@@ -1,5 +1,7 @@
 package gr.thrylos.news.feed
 
+import androidx.compose.ui.text.style.TextOverflow
+import android.text.format.DateUtils
 import gr.thrylos.news.R
 import gr.thrylos.news.settings.sources.SourceKindIcon
 import androidx.compose.foundation.Image
@@ -110,18 +112,24 @@ fun FeedScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    // The source picker doubles as the screen title.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clip(FilterBarShape).clickable { showSourcePicker = true }.padding(vertical = 8.dp),
+                    ) {
                         Image(
                             painter = painterResource(R.drawable.olympiacos_logo),
                             contentDescription = null,
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier.size(32.dp),
                         )
                         Text(
-                            "ΤΑ ΝΕΑ ΤΟΥ\nΟΛΥΜΠΙΑΚΟΥ",
-                            style = MaterialTheme.typography.titleSmall,
-                            lineHeight = 15.sp,
-                            modifier = Modifier.padding(start = 10.dp),
+                            state.selectedSourceName?.let(::stripSourceSuffix) ?: "Όλες οι πηγές",
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 10.dp).weight(1f, fill = false),
                         )
+                        Icon(Icons.Filled.ExpandMore, contentDescription = "Επιλογή πηγής")
                     }
                 },
                 actions = {
@@ -205,11 +213,10 @@ fun FeedScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             Column(Modifier.fillMaxSize()) {
-                FeedFilterBar(
+                FeedStatusRow(
                     state = state,
                     lastSyncAt = lastSyncAt,
                     lastSyncOutcome = lastSyncOutcome,
-                    onOpenSourcePicker = { showSourcePicker = true },
                     onSetPage = viewModel::setPage,
                 )
 
@@ -269,7 +276,7 @@ fun FeedScreen(
                             )
                         },
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 88.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         itemsIndexed(
                             state.items,
@@ -313,52 +320,36 @@ fun FeedScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The day of the first card on the left, the pager on the right; a sync problem, the
+ *  only status worth a line of its own, shows underneath. */
 @Composable
-private fun FeedFilterBar(
-    state: FeedUiState,
-    lastSyncAt: Long?,
-    lastSyncOutcome: String?,
-    onOpenSourcePicker: () -> Unit,
-    onSetPage: (Int) -> Unit,
-) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val selectedKind = state.sources.firstOrNull { it.name == state.selectedSourceName }?.kind
-            FilterChip(
-                selected = state.selectedSourceName != null,
-                onClick = onOpenSourcePicker,
-                label = { Text(state.selectedSourceName?.let(::stripSourceSuffix) ?: "Όλες οι πηγές") },
-                leadingIcon = if (selectedKind != null) {
-                    { SourceKindIcon(selectedKind) }
-                } else {
-                    null
-                },
-                trailingIcon = { Icon(Icons.Filled.ExpandMore, contentDescription = null) },
-                shape = FilterBarShape,
-                modifier = Modifier.height(FilterBarHeight),
+private fun FeedStatusRow(state: FeedUiState, lastSyncAt: Long?, lastSyncOutcome: String?, onSetPage: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+            val first = state.items.firstOrNull()?.article
+            Text(
+                first?.let { dayLabel(it.publishedAt ?: it.fetchedAt) }.orEmpty(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f),
             )
-            if (state.pageCount > 1) {
-                Spacer(Modifier.weight(1f))
-                CompactPager(state = state, onSetPage = onSetPage)
-            }
+            if (state.pageCount > 1) CompactPager(state = state, onSetPage = onSetPage)
         }
-        val isNormal = lastSyncOutcome == null || lastSyncOutcome == "Ολοκληρώθηκε"
-        Text(
-            when {
-                lastSyncAt == null -> "Καμία ενημέρωση ακόμα"
-                isNormal -> "Τελευταία ενημέρωση: ${lastSyncLabel(lastSyncAt)}"
-                else -> "Τελευταία προσπάθεια: ${lastSyncLabel(lastSyncAt)} — $lastSyncOutcome"
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = if (isNormal) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-            modifier = Modifier.padding(top = 6.dp, start = 4.dp),
-        )
+        if (lastSyncOutcome != null && lastSyncOutcome != "Ολοκληρώθηκε") {
+            Text(
+                "Τελευταία προσπάθεια${lastSyncAt?.let { ": " + lastSyncLabel(it) }.orEmpty()} — $lastSyncOutcome",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+        }
     }
+}
+
+private fun dayLabel(millis: Long): String = when {
+    DateUtils.isToday(millis) -> "ΣΗΜΕΡΑ"
+    DateUtils.isToday(millis + DateUtils.DAY_IN_MILLIS) -> "ΧΘΕΣ"
+    else -> java.text.SimpleDateFormat("d/M/yyyy", java.util.Locale("el", "GR")).format(java.util.Date(millis))
 }
 
 /** "12:34" if it happened today, "χθες 12:34" if yesterday, else "24/8 12:34". */

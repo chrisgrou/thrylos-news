@@ -1,5 +1,15 @@
 package gr.thrylos.news.reader
 
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.BorderStroke
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -113,30 +123,34 @@ fun ReaderScreen(
                     Icon(Icons.Filled.ExpandMore, contentDescription = "Πηγή", tint = colors.secondaryText, modifier = Modifier.padding(start = 2.dp))
                 }
                 Box {
-                    val bookmarked = currentArticle?.isBookmarked == true
                     IconButton(onClick = { showMenu = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = "Επιλογές", tint = colors.text)
                     }
                     DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                         DropdownMenuItem(
-                            text = { Text(if (bookmarked) "Αφαίρεση bookmark" else "Bookmark") },
-                            leadingIcon = { Icon(if (bookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, contentDescription = null) },
+                            text = { Text("Επαναφόρτωση άρθρου") },
+                            leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+                            enabled = !refetching,
                             onClick = {
                                 showMenu = false
-                                viewModel.toggleBookmark(currentId, bookmarked)
+                                viewModel.refetch(currentId)
                             },
                         )
-                        DropdownMenuItem(
-                            text = { Text("Ρυθμίσεις ανάγνωσης") },
-                            leadingIcon = { Icon(Icons.Filled.TextFields, contentDescription = null) },
-                            onClick = {
-                                showMenu = false
-                                showSettings = true
-                            },
-                        )
+                        if (mediaCount > 0) {
+                            DropdownMenuItem(
+                                text = { Text("Φωτογραφίες & video ($mediaCount)") },
+                                leadingIcon = { Icon(Icons.Filled.PermMedia, contentDescription = null) },
+                                onClick = {
+                                    showMenu = false
+                                    onOpenMedia(currentId, 0)
+                                },
+                            )
+                        }
                     }
                 }
             }
+
+            if (refetching) LinearProgressIndicator(Modifier.fillMaxWidth())
 
             HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { page ->
                 val id = viewModel.idList[page]
@@ -162,6 +176,17 @@ fun ReaderScreen(
                             contentPadding = PaddingValues(horizontal = (12 + prefs.marginWidth * 12).dp, vertical = 10.dp),
                         ) {
                             item {
+                                // Only when the body brings no picture of its own, so it isn't shown twice.
+                                if (a.leadImageUrl != null && a.content.none { it is ContentBlock.Image }) {
+                                    AsyncImage(
+                                        model = a.leadImageUrl,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                                            .clip(RoundedCornerShape(14.dp)),
+                                    )
+                                    Spacer(Modifier.height(14.dp))
+                                }
                                 Text(
                                     a.title,
                                     color = colors.text,
@@ -189,7 +214,7 @@ fun ReaderScreen(
                                         Spacer(Modifier.width(10.dp))
                                     }
                                     Text(
-                                        formatDateTime(a.publishedAt ?: a.fetchedAt),
+                                        formatDateTime(a.publishedAt ?: a.fetchedAt) + " · ${readingMinutes(a.content)}′ ανάγνωση",
                                         color = colors.secondaryText,
                                         fontSize = 13.sp,
                                     )
@@ -209,36 +234,31 @@ fun ReaderScreen(
                 }
             }
 
-            Row(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+            Surface(
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(50),
+                color = colors.background,
+                border = BorderStroke(1.dp, colors.secondaryText.copy(alpha = 0.35f)),
             ) {
-                IconButton(onClick = {
-                    val a = currentArticle ?: return@IconButton
-                    val intent = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, "${a.title}\n${a.url}")
+                Row(Modifier.padding(horizontal = 8.dp)) {
+                    val bookmarked = currentArticle?.isBookmarked == true
+                    ReaderAction(
+                        if (bookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                        if (bookmarked) "Αποθηκευμένο" else "Αποθήκευση",
+                        colors.text,
+                    ) { viewModel.toggleBookmark(currentId, bookmarked) }
+                    ReaderAction(Icons.Filled.TextFields, "Κείμενο", colors.text) { showSettings = true }
+                    ReaderAction(Icons.Filled.Share, "Κοινοποίηση", colors.text) {
+                        val a = currentArticle ?: return@ReaderAction
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, "${a.title}\n${a.url}")
+                        }
+                        context.startActivity(Intent.createChooser(intent, null))
                     }
-                    context.startActivity(Intent.createChooser(intent, null))
-                }) {
-                    Icon(Icons.Filled.Share, contentDescription = "Κοινοποίηση", tint = colors.text)
-                }
-                IconButton(onClick = {
-                    val a = currentArticle ?: return@IconButton
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(a.url)))
-                }) {
-                    Icon(Icons.Filled.OpenInBrowser, contentDescription = "Άνοιγμα στον browser", tint = colors.text)
-                }
-                IconButton(onClick = { viewModel.refetch(currentId) }, enabled = !refetching) {
-                    if (refetching) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = colors.text)
-                    } else {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Επαναφόρτωση άρθρου", tint = colors.text)
-                    }
-                }
-                if (mediaCount > 0) {
-                    IconButton(onClick = { onOpenMedia(currentId, 0) }) {
-                        Icon(Icons.Filled.PermMedia, contentDescription = "Media ($mediaCount)", tint = colors.text)
+                    ReaderAction(Icons.Filled.OpenInBrowser, "Site", colors.text) {
+                        val a = currentArticle ?: return@ReaderAction
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(a.url)))
                     }
                 }
             }
@@ -250,6 +270,31 @@ fun ReaderScreen(
             ReadingSettingsSheet(prefs = prefs, onUpdate = viewModel::updateReaderPrefs)
         }
     }
+}
+
+@Composable
+private fun RowScope.ReaderAction(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier.weight(1f).clip(RoundedCornerShape(50)).clickable(onClick = onClick).padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Text(label, color = tint, fontSize = 11.sp, maxLines = 1)
+    }
+}
+
+private fun readingMinutes(content: List<ContentBlock>): Int {
+    val words = content.sumOf { block ->
+        val text = when (block) {
+            is ContentBlock.Paragraph -> block.text
+            is ContentBlock.Heading -> block.text
+            is ContentBlock.Quote -> block.text
+            is ContentBlock.ListBlock -> block.items.joinToString(" ")
+            else -> ""
+        }
+        text.split(' ').count { it.isNotBlank() }
+    }
+    return maxOf(1, (words + 199) / 200)
 }
 
 private fun formatDateTime(millis: Long): String =
