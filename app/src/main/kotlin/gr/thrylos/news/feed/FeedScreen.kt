@@ -65,6 +65,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.filled.MarkEmailUnread
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.BorderStroke
 import kotlin.math.abs
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.pointerInput
@@ -202,7 +210,6 @@ fun FeedScreen(
                     lastSyncAt = lastSyncAt,
                     lastSyncOutcome = lastSyncOutcome,
                     onOpenSourcePicker = { showSourcePicker = true },
-                    onSetUnreadOnly = viewModel::setUnreadOnly,
                     onSetPage = viewModel::setPage,
                 )
 
@@ -261,7 +268,7 @@ fun FeedScreen(
                                 },
                             )
                         },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 88.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         itemsIndexed(
@@ -280,6 +287,12 @@ fun FeedScreen(
                     }
                 }
             }
+            UnreadOnlyToggle(
+                unreadOnly = state.unreadOnly,
+                onSetUnreadOnly = viewModel::setUnreadOnly,
+                // Mirrors the refresh FAB on the opposite side.
+                modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
+            )
         }
     }
 
@@ -307,7 +320,6 @@ private fun FeedFilterBar(
     lastSyncAt: Long?,
     lastSyncOutcome: String?,
     onOpenSourcePicker: () -> Unit,
-    onSetUnreadOnly: (Boolean) -> Unit,
     onSetPage: (Int) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -330,7 +342,6 @@ private fun FeedFilterBar(
                 shape = FilterBarShape,
                 modifier = Modifier.height(FilterBarHeight),
             )
-            UnreadOnlyToggle(unreadOnly = state.unreadOnly, onSetUnreadOnly = onSetUnreadOnly)
             if (state.pageCount > 1) {
                 Spacer(Modifier.weight(1f))
                 CompactPager(state = state, onSetPage = onSetPage)
@@ -373,32 +384,35 @@ private val FilterBarHeight = 32.dp
 /** A single control housing "Όλα"/"Νέα" as two joined segments, rather than two
  *  separate chips with a gap between them. */
 @Composable
-private fun UnreadOnlyToggle(unreadOnly: Boolean, onSetUnreadOnly: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier
-            .height(FilterBarHeight)
-            .clip(FilterBarShape)
-            .border(1.dp, MaterialTheme.colorScheme.outline, FilterBarShape),
+private fun UnreadOnlyToggle(unreadOnly: Boolean, onSetUnreadOnly: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 4.dp,
     ) {
-        UnreadOnlySegment(label = "Όλα", selected = !unreadOnly, onClick = { onSetUnreadOnly(false) })
-        UnreadOnlySegment(label = "Νέα", selected = unreadOnly, onClick = { onSetUnreadOnly(true) })
+        Row(Modifier.padding(4.dp).selectableGroup()) {
+            UnreadOnlySegment(Icons.Filled.Menu, "Όλα", selected = !unreadOnly, onClick = { onSetUnreadOnly(false) })
+            UnreadOnlySegment(Icons.Filled.MarkEmailUnread, "Νέα", selected = unreadOnly, onClick = { onSetUnreadOnly(true) })
+        }
     }
 }
 
 @Composable
-private fun RowScope.UnreadOnlySegment(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun UnreadOnlySegment(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .fillMaxHeight()
-            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .size(width = 52.dp, height = 44.dp)
+            .clip(CircleShape)
+            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
