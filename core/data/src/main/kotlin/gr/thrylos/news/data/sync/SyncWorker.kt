@@ -80,13 +80,14 @@ class SyncWorker @AssistedInject constructor(
         val plugins = sourceRepository.getEnabledPlugins()
             .let { all -> if (sourceIdFilter != null) all.filter { it.id in sourceIdFilter } else all }
         val filters = filterRepository.getEnabled()
+        val cutoff = articleRepository.cleanupCutoff(syncPrefs.offlineRetentionDays, syncPrefs.offlineMaxArticles)
         val semaphore = Semaphore(MAX_CONCURRENT_SOURCES)
 
         val newArticles = coroutineScope {
             plugins.map { plugin ->
                 async {
                     semaphore.withPermit {
-                        runCatching { syncOneSource(plugin, filters) }
+                        runCatching { syncOneSource(plugin, filters, cutoff) }
                             .onSuccess { sourceRepository.recordSyncResult(plugin.id, error = null) }
                             .onFailure { e -> sourceRepository.recordSyncResult(plugin.id, error = e.message ?: e.toString()) }
                             .getOrElse { emptyList() }
@@ -123,15 +124,16 @@ class SyncWorker @AssistedInject constructor(
         Result.success()
     }
 
-    private suspend fun syncOneSource(plugin: SourcePlugin, filters: List<gr.thrylos.news.model.FilterRule>): List<Article> {
+    private suspend fun syncOneSource(plugin: SourcePlugin, filters: List<gr.thrylos.news.model.FilterRule>, cutoff: Long): List<Article> {
         val known = articleRepository.existingUrls(plugin.id)
         val stubs = coordinator.discoverNew(plugin, known)
+            .filterNot { stub -> stub.publishedAt?.let { it < cutoff } == true }
             .filterNot { FilterEngine.isHiddenStub(it.title, plugin.id, plugin.name, it.url, filters) }
             .take(MAX_NEW_PER_SOURCE)
 
         val extracted = stubs.mapNotNull { stub ->
             runCatching { coordinator.extractArticle(plugin, stub) }.getOrNull()
-        }
+        }.filter { (it.publishedAt ?: it.fetchedAt) >= cutoff } // some dates only show on the page
         val reextracted = reextractEmptyArticles(plugin)
         val upserts = extracted + reextracted
         if (upserts.isNotEmpty()) articleRepository.upsertAll(upserts)

@@ -126,6 +126,14 @@ interface ArticleDao {
     )
     suspend fun trimToMostRecent(keep: Int)
 
+    /** Date of the oldest article [trimToMostRecent] would keep, or null while there's
+     *  still room for more than [keep]. */
+    @Query(
+        """SELECT COALESCE(publishedAt, fetchedAt) FROM articles WHERE isBookmarked = 0
+        ORDER BY COALESCE(publishedAt, fetchedAt) DESC LIMIT 1 OFFSET :keep - 1""",
+    )
+    suspend fun oldestKeptDate(keep: Int): Long?
+
     @Query("DELETE FROM articles WHERE sourceId = :sourceId")
     suspend fun deleteBySource(sourceId: String)
 

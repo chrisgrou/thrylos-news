@@ -98,6 +98,14 @@ class ArticleRepository @Inject constructor(
 
     suspend fun getBySourceOnce(sourceId: String): List<Article> = dao.getBySourceOnce(sourceId).map(ArticleMapper::toDomain)
 
+    /** Anything dated before this would be deleted by [runOfflineCleanup] straight away.
+     *  Sync must not store such articles: once deleted they are "unknown" again, so a
+     *  source still listing them would bring them back, unread, on every refresh. */
+    suspend fun cleanupCutoff(retentionDays: Int, maxArticles: Int): Long = maxOf(
+        System.currentTimeMillis() - retentionDays * 24 * 60 * 60 * 1000L,
+        dao.oldestKeptDate(maxArticles) ?: Long.MIN_VALUE,
+    )
+
     suspend fun runOfflineCleanup(retentionDays: Int, maxArticles: Int) {
         val cutoff = System.currentTimeMillis() - retentionDays * 24 * 60 * 60 * 1000L
         dao.deleteOlderThan(cutoff)
