@@ -1,6 +1,7 @@
 package gr.thrylos.news.reader
 
 import coil.compose.AsyncImage
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
